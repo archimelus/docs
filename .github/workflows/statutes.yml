@@ -1,0 +1,21 @@
+name: Import Rhode Island General Laws
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/statutes.yml
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - run: python import_statutes.py
+      - run: |
+          git config user.name "Statute archive"
+          git config user.email "actions@users.noreply.github.com"
+          git add statutes
+          git diff --cached --quiet || git commit -m "Import official Rhode Island General Laws"
+          git push
