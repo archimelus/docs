@@ -17,7 +17,9 @@ while queue:
  seen.add(url)
  for attempt in range(4):
   try:
-   with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'OceanStateStudios statutory reference archive'}),timeout=40) as response: raw=response.read().decode('cp1252',errors='replace')
+   with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'OceanStateStudios statutory reference archive'}),timeout=40) as response: data=response.read()
+   try: raw=data.decode('utf-8-sig')
+   except UnicodeDecodeError: raw=data.decode(response.headers.get_content_charset() or 'cp1252',errors='strict')
    break
   except Exception:
    if attempt==3: raise
@@ -34,6 +36,10 @@ while queue:
    return m.group(1)+os.path.relpath(local(dest),p.parent)+m.group(3)
   return m.group(0)
  raw=re.sub(r'(href=["\x27])([^"\x27]+)(["\x27])',rewrite,raw,flags=re.I)
+ raw=re.sub(r'(?i)(charset\s*=\s*["\x27]?)[\w-]+',r'\g<1>utf-8',raw)
+ if re.search(r'<head\b[^>]*>',raw,re.I):
+  raw=re.sub(r'(<head\b[^>]*>)',r'\1<meta charset="utf-8">',raw,count=1,flags=re.I)
+ else: raw='<meta charset="utf-8">'+raw
  p.write_text(raw,encoding='utf-8')
  time.sleep(.12)
 print('Archived',len(seen),'pages')
