@@ -7,18 +7,41 @@ on:
       - import_statutes.py
 permissions:
   contents: write
+concurrency:
+  group: statutes-import
+  cancel-in-progress: true
 jobs:
   archive:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-      - run: python import_statutes.py
-      - run: |
+      - name: Repair existing archive immediately
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          for p in Path('statutes').rglob('*'):
+              if p.suffix.lower() not in ('.htm','.html'): continue
+              s=p.read_text(encoding='utf-8')
+              try:
+                  repaired=s.encode('cp1252').decode('utf-8')
+              except (UnicodeEncodeError,UnicodeDecodeError):
+                  repaired=s
+              repaired=re.sub(r'(?i)(charset\s*=\s*["\x27]?)[\w-]+',r'\g<1>utf-8',repaired)
+              if not re.search(r'charset\s*=\s*["\x27]?utf-8',repaired,re.I):
+                  repaired='<meta charset="utf-8">'+repaired
+              if repaired!=s: p.write_text(repaired,encoding='utf-8')
+          PY
           git config user.name "Statute archive"
           git config user.email "actions@users.noreply.github.com"
           git add statutes
-          git diff --cached --quiet || git commit -m "Import official Rhode Island General Laws"
+          git diff --cached --quiet || git commit -m "Repair archive character encoding"
           git push
-      - name: Verify encoding
-        run: python -c "from pathlib import Path; p=Path('statutes/TITLE1/1-1/INDEX.htm'); assert 'â€”' not in p.read_text(encoding='utf-8')"
+      - run: python import_statutes.py
+      - name: Verify and publish
+        run: |
+          python -c "from pathlib import Path; p=Path('statutes/TITLE1/1-1/INDEX.htm'); assert 'â€”' not in p.read_text(encoding='utf-8')"
+          git add statutes
+          git diff --cached --quiet || git commit -m "Reimport official statutes in UTF-8"
+          git push
