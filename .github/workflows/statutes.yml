@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - .github/workflows/statutes.yml
+      - import_statutes.py
 permissions:
   contents: write
 jobs:
@@ -19,3 +20,5 @@ jobs:
           git add statutes
           git diff --cached --quiet || git commit -m "Import official Rhode Island General Laws"
           git push
+      - name: Verify encoding
+        run: python -c "from pathlib import Path; p=Path('statutes/TITLE1/1-1/INDEX.htm'); assert 'â€”' not in p.read_text(encoding='utf-8')"
